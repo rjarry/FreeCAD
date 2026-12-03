@@ -67,6 +67,24 @@ SequencerLauncher* SequencerP::_topLauncher = nullptr;
 std::recursive_mutex SequencerP::mutex;
 }  // namespace Base
 
+namespace
+{
+// The launcher's own thread waits for the mutex. Any other thread only tries: the owner may hold
+// it while the GUI processes events, which can wait for that thread, e.g. a worker of a parallel
+// OCC algorithm. Its update is dropped then.
+std::unique_lock<std::recursive_mutex> lockFrom(std::thread::id owner)
+{
+    std::unique_lock<std::recursive_mutex> locker(SequencerP::mutex, std::defer_lock);
+    if (std::this_thread::get_id() == owner) {
+        locker.lock();
+    }
+    else {
+        (void)locker.try_lock();
+    }
+    return locker;
+}
+}  // namespace
+
 SequencerBase& SequencerBase::Instance()
 {
     // not initialized?
@@ -246,6 +264,7 @@ void ConsoleSequencer::resetData()
 // ---------------------------------------------------------
 
 SequencerLauncher::SequencerLauncher(const char* pszStr, size_t steps)
+    : owner(std::this_thread::get_id())
 {
     std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
     // Have we already an instance of SequencerLauncher created?
@@ -266,7 +285,10 @@ SequencerLauncher::~SequencerLauncher()
 
 void SequencerLauncher::setText(const char* pszTxt)
 {
-    std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
+    auto locker = lockFrom(owner);
+    if (!locker) {
+        return;
+    }
     if (SequencerP::_topLauncher != this) {
         return;  // the text belongs to the enclosing operation
     }
@@ -275,7 +297,10 @@ void SequencerLauncher::setText(const char* pszTxt)
 
 bool SequencerLauncher::next(bool canAbort)
 {
-    std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
+    auto locker = lockFrom(owner);
+    if (!locker) {
+        return true;
+    }
     if (SequencerP::_topLauncher != this) {
         return true;  // ignore
     }
@@ -284,7 +309,10 @@ bool SequencerLauncher::next(bool canAbort)
 
 void SequencerLauncher::setProgress(size_t pos)
 {
-    std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
+    auto locker = lockFrom(owner);
+    if (!locker) {
+        return;
+    }
     if (SequencerP::_topLauncher != this) {
         // the position belongs to the range of the enclosing operation
         SequencerBase::Instance().refresh();

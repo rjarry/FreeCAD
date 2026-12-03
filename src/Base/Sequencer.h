@@ -27,6 +27,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <thread>
 #include <FCGlobal.h>
 
 namespace Base
@@ -397,6 +398,12 @@ public:
     SequencerLauncher(SequencerLauncher&&) = delete;
     void operator=(const SequencerLauncher&) = delete;
     void operator=(SequencerLauncher&&) = delete;
+
+private:
+    /** The thread the launcher was created in. Other threads never wait for the sequencer
+     * mutex, which the owner holds while the GUI processes events: their progress is dropped
+     * while it is held. */
+    std::thread::id owner;
 };
 
 /** Access to the only SequencerBase instance */
