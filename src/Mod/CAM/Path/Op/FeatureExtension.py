@@ -272,7 +272,18 @@ class Extension(object):
         return ["Edge%s" % nr for nr in self._getEdgeNumbers()]
 
     def _getEdges(self):
-        return [self.obj.Shape.getElement(sub) for sub in self._getEdgeNames()]
+        edges = [self.obj.Shape.getElement(sub) for sub in self._getEdgeNames()]
+        if len(edges) != 1 or Path.Geom.isHorizontal(edges[0]):
+            return edges
+
+        # An extension is an area seen from above. An edge that climbs, such as the open end
+        # of a curved face, cannot be offset in 2D: lay it flat at its lowest point. Chains
+        # are left alone, their edges could overlap once flattened.
+        edge = edges[0]
+        plane = Path.Geom.makeBoundBoxFace(edge.BoundBox, offset=1, zHeight=edge.BoundBox.ZMin)
+        flat = plane.makeParallelProjection(edge, FreeCAD.Vector(0, 0, 1)).Edges
+        # a vertical line has no extent seen from above, keep it as it is
+        return flat or edges
 
     def _getDirectedNormal(self, p0, normal):
         poffPlus = p0 + 0.01 * normal
