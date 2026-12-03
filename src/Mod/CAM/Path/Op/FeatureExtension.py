@@ -31,6 +31,7 @@ import math
 from lazy_loader.lazy_loader import LazyLoader
 
 PathUtils = LazyLoader("PathScripts.PathUtils", globals(), "PathScripts.PathUtils")
+PathAdaptive = LazyLoader("Path.Op.Adaptive", globals(), "Path.Op.Adaptive")
 
 
 __title__ = "CAM Features Extensions"
@@ -131,6 +132,31 @@ def extendWire(feature, wire, length):
             return Part.Wire(edges)
 
     return None
+
+
+def selectedArea(faces):
+    """
+    Return the area the faces cover seen from above, at z=0.
+    """
+    return PathAdaptive.projectFacesToXY(faces)
+
+
+def extendsOverArea(extFaces, area):
+    """
+    Answer True if more than a hundredth of the extension faces lies over area, seen from above.
+    Such an extension reaches into what is already being machined instead of past it.
+    """
+    if area.isNull():
+        return False
+
+    total = 0
+    over = 0
+    for face in extFaces:
+        flat = face.copy()
+        flat.translate(FreeCAD.Vector(0, 0, -flat.BoundBox.ZMin))
+        total += flat.Area
+        over += flat.common(area).Area
+    return over > 0.01 * total
 
 
 def createExtension(obj, extObj, extFeature, extSub):

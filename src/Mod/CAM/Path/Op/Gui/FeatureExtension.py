@@ -62,6 +62,7 @@ class _Extension(object):
         self.face = face
         self.edge = edge
         self.ext = None
+        self.wire = None
 
         if edge:
             self.ext = FeatureExtensions.createExtension(obj, base, face, edge)
@@ -88,6 +89,7 @@ class _Extension(object):
 
         if not wire:
             return None
+        self.wire = wire
 
         if isinstance(wire, (list, tuple)):
             p0 = [p for p in wire[0].discretize(Deflection=0.02)]
@@ -192,6 +194,7 @@ class TaskPanelExtensionPage(PathOpGui.TaskPanelPage):
         self.useOutlineCheckbox = None
         self.useOutline = -1
         self.extensionsCache = dict()
+        self.selectedAreas = dict()
         self.extensionsReady = False
         self.enabled = True
         self.lastDefaultLength = ""
@@ -347,11 +350,21 @@ class TaskPanelExtensionPage(PathOpGui.TaskPanelPage):
             # Show all exterior and interior extensions if `Use Outline` is False
             subEdges = subShape.Edges
 
+        # keep listing the edges of the extensions in use, or saving would drop them
+        usedEdges = {
+            nr
+            for x in extensions
+            if x.obj == base and x.feature == sub
+            for nr in x._getEdgeNumbers()
+        }
+
         for edge in subEdges:
             for e, label in edges:
                 if edge.isSame(e):
                     ext1 = self._cachedExtension(self.obj, base, sub, label)
-                    if ext1.isValid():
+                    if ext1.isValid() and (
+                        label[4:] in usedEdges or not self._extendsOverSelection(base, ext1)
+                    ):
                         extensionEdges[e] = label[4:]  # isolate edge number
                         if not extendCorners:
                             createSubItem(label, ext1)
@@ -393,7 +406,15 @@ class TaskPanelExtensionPage(PathOpGui.TaskPanelPage):
                         )
                     )
                 ext2 = self._cachedExtension(self.obj, base, sub, label)
-                createSubItem(label, ext2)
+                if ext2.isValid() or len(edgeList) == 1:
+                    createSubItem(label, ext2)
+                    continue
+
+                # a chain that cannot be extended as a whole, for instance because one of its
+                # edges climbs, still offers its edges one by one
+                for nr in label[5:-1].split(","):
+                    edgeLabel = "Edge" + nr
+                    createSubItem(edgeLabel, self._cachedExtension(self.obj, base, sub, edgeLabel))
 
         return item
 
@@ -721,6 +742,20 @@ class TaskPanelExtensionPage(PathOpGui.TaskPanelPage):
             _ext = _Extension(obj, base, sub, label)
             self.extensionsCache[cacheLabel] = _ext  # cache the extension
             return _ext
+
+    def _extendsOverSelection(self, base, ext):
+        """_extendsOverSelection(base, ext)...
+        Answer True if ext reaches over the faces selected in base, seen from above."""
+        subs = tuple(
+            sorted(sub for b, subs in self.obj.Base if b == base for sub in subs if "Face" in sub)
+        )
+        key = (base.Name, subs)
+        if key not in self.selectedAreas:
+            faces = [base.Shape.getElement(sub) for sub in subs]
+            self.selectedAreas[key] = FeatureExtensions.selectedArea(faces)
+
+        extFaces = ext.ext.getExtensionFaces(ext.wire)
+        return FeatureExtensions.extendsOverArea(extFaces, self.selectedAreas[key])
 
     def _resetCachedExtensions(self):
         Path.Log.debug("_resetCachedExtensions()")

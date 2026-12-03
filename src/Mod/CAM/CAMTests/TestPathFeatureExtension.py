@@ -87,3 +87,18 @@ class TestPathFeatureExtension(PathTestUtils.PathTestBase):
         )
 
         self.assertIsNone(ext.getWire())
+
+    def test_extendsOverSelectedArea(self):
+        """
+        An extension lying over the selected faces seen from above reaches into them.
+        """
+        floor = Part.makePlane(20, 40, Vector(10, 0, 10))
+        area = FeatureExtension.selectedArea([floor])
+
+        # whatever its height, a face over the floor extends over it
+        over = Part.makePlane(4, 40, Vector(26, 0, 15))
+        # a face next to the floor, sharing only an edge, extends past it
+        past = Part.makePlane(20, 4, Vector(10, -4, 10))
+
+        self.assertTrue(FeatureExtension.extendsOverArea([over], area))
+        self.assertFalse(FeatureExtension.extendsOverArea([past], area))
