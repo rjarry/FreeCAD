@@ -102,7 +102,7 @@ def extendWire(feature, wire, length):
 
     try:
         off2D = wire.makeOffset2D(length)
-    except FreeCAD.Base.FreeCADError as ee:
+    except (FreeCAD.Base.FreeCADError, ValueError) as ee:
         Path.Log.debug(ee)
         return None
     endPts = endPoints(wire)  # Assumes wire is NOT closed
@@ -426,7 +426,7 @@ class Extension(object):
 
             try:
                 off2D = sub.makeOffset2D(length)
-            except FreeCAD.Base.FreeCADError as ee:
+            except (FreeCAD.Base.FreeCADError, ValueError) as ee:
                 Path.Log.debug(ee)
                 return None
 
@@ -443,8 +443,10 @@ class Extension(object):
 
         # Trim wire face using model
         extFace = Part.Face(extendedWire)
-        trimmedWire = extFace.cut(self.obj.Shape).Wires[0]
-        return trimmedWire.copy()
+        trimmedWires = extFace.cut(self.obj.Shape).Wires
+        if not trimmedWires:
+            return None
+        return trimmedWires[0].copy()
 
     def _makeCircularExtFace(self, edge, extWire):
         """_makeCircularExtensionFace(edge, extWire)...

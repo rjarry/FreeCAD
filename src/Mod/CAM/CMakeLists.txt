@@ -646,6 +646,7 @@ SET(Tests_SRCS
     CAMTests/TestPathDrillable.py
     CAMTests/TestPathEngrave.py
     CAMTests/TestPathFacingGenerator.py
+    CAMTests/TestPathFeatureExtension.py
     CAMTests/TestPathFeedRate.py
     CAMTests/TestPathFlute.py
     CAMTests/TestPathFollowWireGenerator.py
