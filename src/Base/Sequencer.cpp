@@ -192,7 +192,6 @@ bool SequencerBase::isRunning() const
 
 bool SequencerBase::wasCanceled() const
 {
-    std::lock_guard<std::recursive_mutex> locker(SequencerP::mutex);
     return this->_bCanceled;
 }
 
